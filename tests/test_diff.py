@@ -25,6 +25,7 @@ AFTER = os.path.join(FIXTURES, "after_migration.json")
 # Helpers
 # ---------------------------------------------------------------------------
 
+
 def _snap(*tables: TableSchema, enums: dict | None = None) -> SnapshotModel:
     """Build a minimal SnapshotModel from TableSchema objects."""
     return SnapshotModel(
@@ -65,6 +66,7 @@ def _table(name: str, cols: list[ColumnSchema], **kwargs) -> TableSchema:
 # Integration test: baseline → after_migration
 # ---------------------------------------------------------------------------
 
+
 def test_fixture_diff_has_expected_categories():
     baseline = load_snapshot(BASELINE)
     current = load_snapshot(AFTER)
@@ -90,7 +92,9 @@ def test_fixture_diff_additive_nullable_column():
     current = load_snapshot(AFTER)
     result = compute_diff(baseline, current)
 
-    additive_cols = [e for e in result.additive if e.object_type == "column" and e.name == "weight_kg"]
+    additive_cols = [
+        e for e in result.additive if e.object_type == "column" and e.name == "weight_kg"
+    ]
     assert len(additive_cols) == 1
 
 
@@ -99,7 +103,9 @@ def test_fixture_diff_new_table_is_additive():
     current = load_snapshot(AFTER)
     result = compute_diff(baseline, current)
 
-    new_tables = [e for e in result.additive if e.object_type == "table" and "change_orders" in e.name]
+    new_tables = [
+        e for e in result.additive if e.object_type == "table" and "change_orders" in e.name
+    ]
     assert len(new_tables) == 1
 
 
@@ -115,6 +121,7 @@ def test_fixture_diff_new_enum_value_is_additive():
 # ---------------------------------------------------------------------------
 # Unit tests — BREAKING category
 # ---------------------------------------------------------------------------
+
 
 def test_dropped_column_is_breaking():
     b = _snap(_table("t", [_col("id"), _col("name")]))
@@ -179,6 +186,7 @@ def test_removed_enum_value_is_breaking():
 # Unit tests — ADDITIVE category
 # ---------------------------------------------------------------------------
 
+
 def test_new_table_is_additive():
     b = _snap(_table("parts", [_col("id")]))
     c = _snap(_table("parts", [_col("id")]), _table("tags", [_col("id")]))
@@ -220,6 +228,7 @@ def test_new_enum_value_is_additive():
 # Unit tests — INFORMATIONAL category
 # ---------------------------------------------------------------------------
 
+
 def test_not_null_to_nullable_is_additive():
     """Relaxing NOT NULL is a safe (ADDITIVE) change — nothing breaks."""
     b = _snap(_table("t", [_col("code", nullable=False)]))
@@ -232,7 +241,9 @@ def test_default_change_is_informational():
     b = _snap(_table("t", [_col("priority", default="1")]))
     c = _snap(_table("t", [_col("priority", default="5")]))
     result = compute_diff(b, c)
-    assert any(e.category == "INFORMATIONAL" and "default changed" in e.detail for e in result.entries)
+    assert any(
+        e.category == "INFORMATIONAL" and "default changed" in e.detail for e in result.entries
+    )
 
 
 def test_dropped_index_is_informational():
@@ -246,6 +257,7 @@ def test_dropped_index_is_informational():
 # ---------------------------------------------------------------------------
 # Unit tests — co-occurring column changes (Bug 1: elif chain)
 # ---------------------------------------------------------------------------
+
 
 def test_column_type_and_nullable_both_changed():
     """When type AND nullability change together, both diffs must be emitted."""
@@ -289,6 +301,7 @@ def test_column_nullable_and_default_both_changed():
 # Unit tests — char_max_length narrowing/widening (Bug 2)
 # ---------------------------------------------------------------------------
 
+
 def test_varchar_narrowed_is_breaking():
     """Reducing varchar length is BREAKING — can truncate existing data."""
     b = _snap(_table("users", [_col("email", "character varying", char_max_length=255)]))
@@ -331,10 +344,15 @@ def test_varchar_null_max_length_no_diff():
 # Unit tests — index definition changes (Bug 3)
 # ---------------------------------------------------------------------------
 
+
 def test_index_lost_unique_is_breaking():
     """Removing UNIQUE from an existing index is BREAKING."""
-    b = _snap(_table("parts", [_col("sku", "text")], indexes=[_idx("idx_sku", ["sku"], unique=True)]))
-    c = _snap(_table("parts", [_col("sku", "text")], indexes=[_idx("idx_sku", ["sku"], unique=False)]))
+    b = _snap(
+        _table("parts", [_col("sku", "text")], indexes=[_idx("idx_sku", ["sku"], unique=True)])
+    )
+    c = _snap(
+        _table("parts", [_col("sku", "text")], indexes=[_idx("idx_sku", ["sku"], unique=False)])
+    )
     result = compute_diff(b, c)
     breaking = result.breaking
     assert len(breaking) == 1
@@ -343,8 +361,12 @@ def test_index_lost_unique_is_breaking():
 
 def test_index_gained_unique_is_additive():
     """Adding UNIQUE to an existing index is ADDITIVE (constrains future inserts)."""
-    b = _snap(_table("parts", [_col("sku", "text")], indexes=[_idx("idx_sku", ["sku"], unique=False)]))
-    c = _snap(_table("parts", [_col("sku", "text")], indexes=[_idx("idx_sku", ["sku"], unique=True)]))
+    b = _snap(
+        _table("parts", [_col("sku", "text")], indexes=[_idx("idx_sku", ["sku"], unique=False)])
+    )
+    c = _snap(
+        _table("parts", [_col("sku", "text")], indexes=[_idx("idx_sku", ["sku"], unique=True)])
+    )
     result = compute_diff(b, c)
     assert result.breaking == []
     assert len(result.additive) == 1
@@ -352,10 +374,12 @@ def test_index_gained_unique_is_additive():
 
 def test_index_columns_changed_is_breaking():
     """Changing which columns an index covers with the same name is BREAKING."""
-    b = _snap(_table("orders", [_col("a", "int"), _col("b", "int")],
-                    indexes=[_idx("idx_ab", ["a", "b"])]))
-    c = _snap(_table("orders", [_col("a", "int"), _col("b", "int")],
-                    indexes=[_idx("idx_ab", ["a"])]))
+    b = _snap(
+        _table("orders", [_col("a", "int"), _col("b", "int")], indexes=[_idx("idx_ab", ["a", "b"])])
+    )
+    c = _snap(
+        _table("orders", [_col("a", "int"), _col("b", "int")], indexes=[_idx("idx_ab", ["a"])])
+    )
     result = compute_diff(b, c)
     breaking = result.breaking
     assert len(breaking) == 1
@@ -364,10 +388,20 @@ def test_index_columns_changed_is_breaking():
 
 def test_index_type_changed_is_informational():
     """Changing index type (btree → hash) on same name is INFORMATIONAL."""
-    b = _snap(_table("lookups", [_col("code", "text")],
-                    indexes=[_idx("idx_code", ["code"], index_type="btree")]))
-    c = _snap(_table("lookups", [_col("code", "text")],
-                    indexes=[_idx("idx_code", ["code"], index_type="hash")]))
+    b = _snap(
+        _table(
+            "lookups",
+            [_col("code", "text")],
+            indexes=[_idx("idx_code", ["code"], index_type="btree")],
+        )
+    )
+    c = _snap(
+        _table(
+            "lookups",
+            [_col("code", "text")],
+            indexes=[_idx("idx_code", ["code"], index_type="hash")],
+        )
+    )
     result = compute_diff(b, c)
     assert result.breaking == []
     info = result.informational
@@ -388,6 +422,7 @@ def test_index_identical_definition_no_diff():
 # Unit tests — SCHEMA-LEVEL category
 # ---------------------------------------------------------------------------
 
+
 def test_new_enum_type_is_schema_level():
     b = _snap(_table("t", [_col("id")]), enums={})
     c = _snap(_table("t", [_col("id")]), enums={"priority": ["low", "high"]})
@@ -405,6 +440,7 @@ def test_dropped_enum_type_is_schema_level():
 # ---------------------------------------------------------------------------
 # Summary / no-change cases
 # ---------------------------------------------------------------------------
+
 
 def test_identical_snapshots_produce_no_entries():
     snap = load_snapshot(BASELINE)

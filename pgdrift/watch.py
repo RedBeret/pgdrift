@@ -60,7 +60,9 @@ def watch(
                     if alert_log:
                         with open(alert_log, "a", encoding="utf-8") as f:
                             f.write(msg)
-                    con.print("[bold red]Exiting with code 1 — BREAKING changes detected.[/bold red]")
+                    con.print(
+                        "[bold red]Exiting with code 1 — BREAKING changes detected.[/bold red]"
+                    )
                     sys.exit(1)
             else:
                 ts = datetime.now(UTC).isoformat(timespec="seconds")

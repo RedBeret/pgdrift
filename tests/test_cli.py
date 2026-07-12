@@ -18,6 +18,7 @@ def test_demo_mutation_is_packaged():
     sql = files("pgdrift.demo").joinpath("mutations.sql").read_text(encoding="utf-8")
     assert "ALTER TABLE" in sql
 
+
 FIXTURES = os.path.join(os.path.dirname(__file__), "fixtures")
 BASELINE = os.path.join(FIXTURES, "baseline.json")
 AFTER = os.path.join(FIXTURES, "after_migration.json")
@@ -30,6 +31,7 @@ def _run(*args: str, env: dict | None = None):
 # ---------------------------------------------------------------------------
 # Group / global behavior
 # ---------------------------------------------------------------------------
+
 
 def test_help_lists_all_commands():
     result = _run("--help")
@@ -48,6 +50,7 @@ def test_version_flag():
 # report
 # ---------------------------------------------------------------------------
 
+
 def test_report_renders_fixture_snapshot():
     result = _run("report", BASELINE)
     assert result.exit_code == 0
@@ -63,6 +66,7 @@ def test_report_missing_file_fails():
 # ---------------------------------------------------------------------------
 # diff
 # ---------------------------------------------------------------------------
+
 
 def test_diff_identical_snapshots_exits_zero():
     result = _run("diff", BASELINE, BASELINE)
@@ -105,6 +109,7 @@ def test_diff_rejects_unknown_format():
 # ---------------------------------------------------------------------------
 # snapshot / watch argument handling (no DB)
 # ---------------------------------------------------------------------------
+
 
 def test_snapshot_without_url_or_env_is_usage_error():
     result = _run("snapshot", env={"DATABASE_URL": ""})

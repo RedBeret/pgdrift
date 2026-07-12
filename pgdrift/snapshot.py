@@ -57,8 +57,11 @@ def _fetch_columns(conn, schema: str, table: str) -> list[ColumnSchema]:
     ).fetchall()
     return [
         ColumnSchema(
-            name=r[0], data_type=r[1],
-            nullable=(r[2] == "YES"), default=r[3], char_max_length=r[4],
+            name=r[0],
+            data_type=r[1],
+            nullable=(r[2] == "YES"),
+            default=r[3],
+            char_max_length=r[4],
         )
         for r in rows
     ]
@@ -153,8 +156,11 @@ def _fetch_foreign_keys(conn, schema: str, table: str) -> list[ForeignKey]:
     ).fetchall()
     return [
         ForeignKey(
-            constraint_name=r[0], column=r[1],
-            references_table=r[2], references_column=r[3], on_delete=r[4],
+            constraint_name=r[0],
+            column=r[1],
+            references_table=r[2],
+            references_column=r[3],
+            on_delete=r[4],
         )
         for r in rows
     ]
@@ -215,7 +221,8 @@ def take_snapshot(dsn: str) -> SnapshotModel:
     tables: dict[str, TableSchema] = {}
     for schema, name in _fetch_tables(conn):
         ts = TableSchema(
-            schema=schema, name=name,
+            schema=schema,
+            name=name,
             columns=_fetch_columns(conn, schema, name),
             primary_key=_fetch_primary_key(conn, schema, name),
             unique_constraints=_fetch_unique_constraints(conn, schema, name),
@@ -267,7 +274,8 @@ def load_snapshot(path: str) -> SnapshotModel:
     tables = {}
     for key, t in data["tables"].items():
         ts = TableSchema(
-            schema=t["schema"], name=t["name"],
+            schema=t["schema"],
+            name=t["name"],
             columns=[ColumnSchema(**c) for c in t["columns"]],
             primary_key=t["primary_key"],
             unique_constraints=t["unique_constraints"],

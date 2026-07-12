@@ -90,8 +90,10 @@ def test_snapshot_to_dict_keys_are_sorted():
 def test_snapshot_deterministic_bytes():
     """Two save calls on the same snapshot produce identical JSON."""
     snap = load_snapshot(BASELINE)
-    with tempfile.NamedTemporaryFile(suffix=".json", delete=False) as f1, \
-         tempfile.NamedTemporaryFile(suffix=".json", delete=False) as f2:
+    with (
+        tempfile.NamedTemporaryFile(suffix=".json", delete=False) as f1,
+        tempfile.NamedTemporaryFile(suffix=".json", delete=False) as f2,
+    ):
         p1, p2 = f1.name, f2.name
     try:
         save_snapshot(snap, p1)
@@ -131,6 +133,7 @@ def test_fixture_dsn_has_no_plaintext_password():
 def test_redact_dsn_url_with_password():
     """Password in netloc should be stripped."""
     from pgdrift.connect import redact_dsn
+
     result = redact_dsn("postgresql://pgdrift:s3cr3t@localhost:5432/mydb")
     assert "s3cr3t" not in result
     assert "pgdrift@" in result  # username preserved
@@ -138,6 +141,7 @@ def test_redact_dsn_url_with_password():
 
 def test_redact_dsn_key_value_style():
     from pgdrift.connect import redact_dsn
+
     result = redact_dsn("host=localhost dbname=mydb password=hunter2 user=pgdrift")
     assert "hunter2" not in result
     assert "password=***" in result
@@ -146,12 +150,14 @@ def test_redact_dsn_key_value_style():
 def test_redact_dsn_query_param():
     """Query-string ?password= form must also be stripped."""
     from pgdrift.connect import redact_dsn
+
     result = redact_dsn("postgresql://pgdrift@localhost/mydb?password=secret")
     assert "secret" not in result
 
 
 def test_redact_dsn_no_password_unchanged():
     from pgdrift.connect import redact_dsn
+
     dsn = "postgresql://pgdrift@localhost/mydb"
     assert redact_dsn(dsn) == dsn
 
@@ -162,8 +168,9 @@ def test_snapshot_excludes_system_schemas():
     snap = load_snapshot(BASELINE)
     for key in snap.tables:
         schema = snap.tables[key].schema
-        assert schema not in ("pg_catalog", "information_schema", "pg_toast"), \
+        assert schema not in ("pg_catalog", "information_schema", "pg_toast"), (
             f"System table {key} should not appear in snapshot"
+        )
 
 
 def test_not_null_pseudocheck_not_in_fixture():
@@ -174,5 +181,6 @@ def test_not_null_pseudocheck_not_in_fixture():
     snap = load_snapshot(BASELINE)
     for table in snap.tables.values():
         for name in table.check_constraints:
-            assert not name.endswith("_not_null") or not name.split("_")[0].isdigit(), \
+            assert not name.endswith("_not_null") or not name.split("_")[0].isdigit(), (
                 f"Auto-generated NOT NULL pseudo-check {name!r} leaked into snapshot"
+            )

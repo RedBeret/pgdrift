@@ -16,10 +16,10 @@ from rich.table import Table
 from pgdrift.models import DiffResult, SnapshotModel
 
 CATEGORY_STYLES = {
-    "BREAKING":     ("red",           "✖"),
-    "ADDITIVE":     ("green",         "✚"),
-    "INFORMATIONAL":("yellow",        "●"),
-    "SCHEMA-LEVEL": ("bright_blue",   "◈"),
+    "BREAKING": ("red", "✖"),
+    "ADDITIVE": ("green", "✚"),
+    "INFORMATIONAL": ("yellow", "●"),
+    "SCHEMA-LEVEL": ("bright_blue", "◈"),
 }
 
 
@@ -61,7 +61,9 @@ def print_snapshot_report(snap: SnapshotModel, console: Console | None = None) -
         if ts.indexes:
             for ix in ts.indexes:
                 u = "UNIQUE " if ix.unique else ""
-                con.print(f"  [dim]INDEX {ix.index_name}:[/dim] {u}{', '.join(ix.columns)} ({ix.index_type})")
+                con.print(
+                    f"  [dim]INDEX {ix.index_name}:[/dim] {u}{', '.join(ix.columns)} ({ix.index_type})"
+                )
         con.print()
 
     if snap.enums:
@@ -71,7 +73,9 @@ def print_snapshot_report(snap: SnapshotModel, console: Console | None = None) -
         con.print()
 
 
-def print_diff_report(result: DiffResult, console: Console | None = None, breaking_only: bool = False) -> None:
+def print_diff_report(
+    result: DiffResult, console: Console | None = None, breaking_only: bool = False
+) -> None:
     """Render a DiffResult as a rich categorized report."""
     con = console or Console()
     s = result.summary()
@@ -114,6 +118,7 @@ def print_diff_report(result: DiffResult, console: Console | None = None, breaki
 def diff_to_json(result: DiffResult) -> str:
     """Serialize a DiffResult to a JSON string suitable for CI consumption."""
     from dataclasses import asdict
+
     return json.dumps(
         {
             "baseline_captured_at": result.baseline_captured_at,
