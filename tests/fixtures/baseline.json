@@ -1,0 +1,47 @@
+{
+  "format_version": 1,
+  "captured_at": "2025-01-15T10:00:00+00:00",
+  "db_version": "PostgreSQL 16.2 on x86_64-pc-linux-gnu",
+  "connection": "postgresql://pgdrift@localhost:5432/acme",
+  "tables": {
+    "public.parts": {
+      "schema": "public",
+      "name": "parts",
+      "columns": [
+        {"name": "id", "data_type": "integer", "nullable": false, "default": "nextval('parts_id_seq'::regclass)", "char_max_length": null},
+        {"name": "part_number", "data_type": "character varying", "nullable": false, "default": null, "char_max_length": 50},
+        {"name": "name", "data_type": "character varying", "nullable": true, "default": null, "char_max_length": 255},
+        {"name": "status", "data_type": "USER-DEFINED", "nullable": false, "default": "'active'::part_status", "char_max_length": null},
+        {"name": "created_at", "data_type": "timestamp with time zone", "nullable": false, "default": "now()", "char_max_length": null}
+      ],
+      "primary_key": ["id"],
+      "unique_constraints": {
+        "uq_parts_part_number": ["part_number"]
+      },
+      "check_constraints": {},
+      "foreign_keys": [],
+      "indexes": [
+        {"index_name": "idx_parts_status", "unique": false, "index_type": "btree", "columns": ["status"]}
+      ]
+    },
+    "public.suppliers": {
+      "schema": "public",
+      "name": "suppliers",
+      "columns": [
+        {"name": "id", "data_type": "integer", "nullable": false, "default": "nextval('suppliers_id_seq'::regclass)", "char_max_length": null},
+        {"name": "name", "data_type": "character varying", "nullable": false, "default": null, "char_max_length": 200},
+        {"name": "country_code", "data_type": "character", "nullable": true, "default": null, "char_max_length": 2}
+      ],
+      "primary_key": ["id"],
+      "unique_constraints": {},
+      "check_constraints": {
+        "ck_suppliers_country_len": "CHECK ((length((country_code)::text) = 2))"
+      },
+      "foreign_keys": [],
+      "indexes": []
+    }
+  },
+  "enums": {
+    "part_status": ["active", "obsolete", "superseded"]
+  }
+}
