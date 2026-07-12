@@ -35,10 +35,10 @@ def _fetch_tables(conn) -> list[tuple[str, str]]:
         SELECT table_schema, table_name
         FROM information_schema.tables
         WHERE table_type = 'BASE TABLE'
-          AND table_schema NOT IN %(exclude)s
+          AND table_schema != ALL(%s)
         ORDER BY table_schema, table_name
         """,
-        {"exclude": tuple(EXCLUDE_SCHEMAS)},
+        (list(EXCLUDE_SCHEMAS),),
     ).fetchall()
     return rows
 
@@ -73,6 +73,7 @@ def _fetch_primary_key(conn, schema: str, table: str) -> list[str]:
         JOIN information_schema.key_column_usage kcu
           ON tc.constraint_name = kcu.constraint_name
          AND tc.table_schema    = kcu.table_schema
+         AND tc.table_name      = kcu.table_name
         WHERE tc.constraint_type = 'PRIMARY KEY'
           AND tc.table_schema = %s AND tc.table_name = %s
         ORDER BY kcu.ordinal_position
@@ -91,6 +92,7 @@ def _fetch_unique_constraints(conn, schema: str, table: str) -> dict[str, list[s
         JOIN information_schema.key_column_usage kcu
           ON tc.constraint_name = kcu.constraint_name
          AND tc.table_schema    = kcu.table_schema
+         AND tc.table_name      = kcu.table_name
         WHERE tc.constraint_type = 'UNIQUE'
           AND tc.table_schema = %s AND tc.table_name = %s
         ORDER BY tc.constraint_name, kcu.ordinal_position
@@ -114,6 +116,10 @@ def _fetch_check_constraints(conn, schema: str, table: str) -> dict[str, str]:
          AND cc.constraint_schema = tc.table_schema
         WHERE tc.table_schema = %s AND tc.table_name = %s
           AND tc.constraint_type = 'CHECK'
+          -- Exclude system-generated NOT NULL pseudo-checks (e.g.
+          -- '2200_16418_2_not_null'): their OID-derived names change across
+          -- dump/restore cycles and would produce phantom drift.
+          AND cc.constraint_name NOT LIKE '%%\\_not\\_null'
         ORDER BY cc.constraint_name
         """,
         (schema, table),
@@ -132,6 +138,7 @@ def _fetch_foreign_keys(conn, schema: str, table: str) -> list[ForeignKey]:
         JOIN information_schema.key_column_usage kcu
           ON tc.constraint_name = kcu.constraint_name
          AND tc.table_schema    = kcu.table_schema
+         AND tc.table_name      = kcu.table_name
         JOIN information_schema.referential_constraints rc
           ON tc.constraint_name  = rc.constraint_name
          AND tc.table_schema     = rc.constraint_schema
@@ -183,10 +190,10 @@ def _fetch_enums(conn) -> dict[str, list[str]]:
         FROM pg_type t
         JOIN pg_enum e ON e.enumtypid = t.oid
         JOIN pg_namespace ns ON ns.oid = t.typnamespace
-        WHERE ns.nspname NOT IN %(exclude)s
+        WHERE ns.nspname != ALL(%s)
         ORDER BY t.typname, e.enumsortorder
         """,
-        {"exclude": tuple(EXCLUDE_SCHEMAS)},
+        (list(EXCLUDE_SCHEMAS),),
     ).fetchall()
     result: dict[str, list[str]] = {}
     for name, label in rows:
@@ -196,7 +203,12 @@ def _fetch_enums(conn) -> dict[str, list[str]]:
 
 def take_snapshot(dsn: str) -> SnapshotModel:
     """Connect and return a full SnapshotModel of the current schema."""
-    conn = get_connection(dsn)
+    # autocommit=False: every query below runs inside one transaction, so a
+    # migration running concurrently cannot produce a torn snapshot (e.g. a
+    # table present in the table list but with post-ALTER columns).
+    conn = get_connection(dsn, autocommit=False)
+    # Must be the first statement of the transaction.
+    conn.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
     db_version = get_db_version(conn)
     captured_at = datetime.now(UTC).isoformat()
 
@@ -214,6 +226,7 @@ def take_snapshot(dsn: str) -> SnapshotModel:
         tables[ts.qualified_name] = ts
 
     enums = _fetch_enums(conn)
+    conn.commit()
     conn.close()
 
     return SnapshotModel(

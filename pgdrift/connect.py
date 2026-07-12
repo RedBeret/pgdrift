@@ -8,7 +8,7 @@ the password is stripped so snapshot files are safe to commit.
 from __future__ import annotations
 
 import re
-from urllib.parse import urlparse, urlunparse
+from urllib.parse import parse_qs, urlencode, urlparse, urlunparse
 
 try:
     import psycopg
@@ -28,24 +28,33 @@ def redact_dsn(dsn: str) -> str:
     # URL-style
     if dsn.startswith(("postgres://", "postgresql://")):
         parsed = urlparse(dsn)
+        # Strip password from netloc (user:pass@host)
         if parsed.password:
             netloc = parsed.hostname or ""
             if parsed.port:
                 netloc = f"{netloc}:{parsed.port}"
             if parsed.username:
                 netloc = f"{parsed.username}@{netloc}"
-            redacted = parsed._replace(netloc=netloc)
-            return urlunparse(redacted)
-        return dsn
+            parsed = parsed._replace(netloc=netloc)
+        # Strip password from the query string (?password=... is valid libpq)
+        if parsed.query:
+            qs = parse_qs(parsed.query, keep_blank_values=True)
+            qs.pop("password", None)
+            parsed = parsed._replace(query=urlencode(qs, doseq=True))
+        return urlunparse(parsed)
 
     # Key=value style: strip password=... token
     return re.sub(r"password\s*=\s*\S+", "password=***", dsn, flags=re.IGNORECASE)
 
 
-def get_connection(dsn: str) -> Connection:
-    """Open a psycopg connection. Raises SystemExit with a clean message on failure."""
+def get_connection(dsn: str, autocommit: bool = True) -> Connection:
+    """Open a psycopg connection. Raises SystemExit with a clean message on failure.
+
+    Pass autocommit=False when the caller needs all queries to run inside a
+    single transaction (e.g. a consistent snapshot).
+    """
     try:
-        return psycopg.connect(dsn, autocommit=True)
+        return psycopg.connect(dsn, autocommit=autocommit)
     except Exception as exc:
         raise SystemExit(f"Could not connect to Postgres: {exc}") from exc
 
