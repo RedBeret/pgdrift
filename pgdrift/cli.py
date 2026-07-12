@@ -31,8 +31,7 @@ def _resolve_dsn(dsn: str | None) -> str:
     value = dsn or os.environ.get("DATABASE_URL")
     if not value:
         raise click.UsageError(
-            "No connection string provided. "
-            "Pass --url or set DATABASE_URL environment variable."
+            "No connection string provided. Pass --url or set DATABASE_URL environment variable."
         )
     return value
 
@@ -45,7 +44,9 @@ def main() -> None:
 
 @main.command()
 @click.option("--url", envvar="DATABASE_URL", help="Postgres connection string.")
-@click.option("--out", default="snapshots", show_default=True, help="Directory to write snapshot into.")
+@click.option(
+    "--out", default="snapshots", show_default=True, help="Directory to write snapshot into."
+)
 @click.option("--label", default=None, help="Optional label included in the output filename.")
 def snapshot(url: str | None, out: str, label: str | None) -> None:
     """Capture the current schema to a JSON snapshot file."""
@@ -68,7 +69,9 @@ def snapshot(url: str | None, out: str, label: str | None) -> None:
 @main.command()
 @click.argument("baseline_file")
 @click.argument("current_file")
-@click.option("--format", "fmt", default="text", type=click.Choice(["text", "json"]), show_default=True)
+@click.option(
+    "--format", "fmt", default="text", type=click.Choice(["text", "json"]), show_default=True
+)
 @click.option("--breaking-only", is_flag=True, default=False, help="Show only BREAKING changes.")
 def diff(baseline_file: str, current_file: str, fmt: str, breaking_only: bool) -> None:
     """Compare two snapshot files and show what changed.
@@ -107,6 +110,7 @@ def watch(url: str | None, baseline: str, interval: int, alert_log: str | None) 
     Exits with code 1 immediately if any BREAKING change is detected.
     """
     from pgdrift.watch import watch as _watch
+
     dsn = _resolve_dsn(url)
     _watch(dsn, baseline, interval=interval, alert_log=alert_log, console=console)
 
@@ -127,12 +131,13 @@ def demo(url: str) -> None:
         snap_a = take_snapshot(url)
     except SystemExit:
         console.print(
-            "[red]Could not connect.[/red] "
-            "Is acme-parts-cloud running? Try: docker compose up -d"
+            "[red]Could not connect.[/red] Is acme-parts-cloud running? Try: docker compose up -d"
         )
         sys.exit(1)
 
-    console.print(f"[green]✔[/green] Baseline: {len(snap_a.tables)} tables, {len(snap_a.enums)} enums\n")
+    console.print(
+        f"[green]✔[/green] Baseline: {len(snap_a.tables)} tables, {len(snap_a.enums)} enums\n"
+    )
     print_snapshot_report(snap_a, console=console)
 
     # Apply demo mutation

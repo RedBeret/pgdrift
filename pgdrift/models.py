@@ -69,7 +69,7 @@ class SnapshotModel:
 
 @dataclass
 class DiffEntry:
-    category: str   # BREAKING | ADDITIVE | INFORMATIONAL | SCHEMA-LEVEL
+    category: str  # BREAKING | ADDITIVE | INFORMATIONAL | SCHEMA-LEVEL
     object_type: str  # table | column | constraint | index | enum
     table: str | None
     name: str

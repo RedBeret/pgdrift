@@ -17,7 +17,9 @@ from pgdrift.models import DiffEntry, DiffResult, SnapshotModel
 
 
 def _entry(category: str, object_type: str, table: str | None, name: str, detail: str) -> DiffEntry:
-    return DiffEntry(category=category, object_type=object_type, table=table, name=name, detail=detail)
+    return DiffEntry(
+        category=category, object_type=object_type, table=table, name=name, detail=detail
+    )
 
 
 def _diff_columns(baseline_table, current_table, qualified: str) -> list[DiffEntry]:
@@ -35,10 +37,15 @@ def _diff_columns(baseline_table, current_table, qualified: str) -> list[DiffEnt
         # A new column is BREAKING if it's NOT NULL with no default
         # (existing rows would violate the constraint)
         if not col.nullable and col.default is None:
-            entries.append(_entry(
-                "BREAKING", "column", qualified, name,
-                "new NOT NULL column with no default — existing rows violate constraint",
-            ))
+            entries.append(
+                _entry(
+                    "BREAKING",
+                    "column",
+                    qualified,
+                    name,
+                    "new NOT NULL column with no default — existing rows violate constraint",
+                )
+            )
         else:
             entries.append(_entry("ADDITIVE", "column", qualified, name, "new column"))
 
@@ -49,28 +56,48 @@ def _diff_columns(baseline_table, current_table, qualified: str) -> list[DiffEnt
         # Each check is independent — co-occurring changes (e.g. type AND
         # nullability changed in the same migration) must all be reported.
         if b.data_type != c.data_type:
-            entries.append(_entry(
-                "BREAKING", "column", qualified, name,
-                f"type changed: {b.data_type!r} → {c.data_type!r}",
-            ))
+            entries.append(
+                _entry(
+                    "BREAKING",
+                    "column",
+                    qualified,
+                    name,
+                    f"type changed: {b.data_type!r} → {c.data_type!r}",
+                )
+            )
 
         if b.nullable and not c.nullable:
-            entries.append(_entry(
-                "BREAKING", "column", qualified, name,
-                "nullable → NOT NULL (existing NULL rows would violate constraint)",
-            ))
+            entries.append(
+                _entry(
+                    "BREAKING",
+                    "column",
+                    qualified,
+                    name,
+                    "nullable → NOT NULL (existing NULL rows would violate constraint)",
+                )
+            )
 
         if not b.nullable and c.nullable:
-            entries.append(_entry(
-                "ADDITIVE", "column", qualified, name,
-                "NOT NULL relaxed to nullable",
-            ))
+            entries.append(
+                _entry(
+                    "ADDITIVE",
+                    "column",
+                    qualified,
+                    name,
+                    "NOT NULL relaxed to nullable",
+                )
+            )
 
         if b.default != c.default:
-            entries.append(_entry(
-                "INFORMATIONAL", "column", qualified, name,
-                f"default changed: {b.default!r} → {c.default!r}",
-            ))
+            entries.append(
+                _entry(
+                    "INFORMATIONAL",
+                    "column",
+                    qualified,
+                    name,
+                    f"default changed: {b.default!r} → {c.default!r}",
+                )
+            )
 
         # varchar(N) width changes: same data_type, different char_max_length.
         # Narrowing can truncate existing data — BREAKING. Widening is safe.
@@ -79,19 +106,29 @@ def _diff_columns(baseline_table, current_table, qualified: str) -> list[DiffEnt
             and c.char_max_length is not None
             and c.char_max_length < b.char_max_length
         ):
-            entries.append(_entry(
-                "BREAKING", "column", qualified, name,
-                f"varchar length narrowed: {b.char_max_length} → {c.char_max_length}",
-            ))
+            entries.append(
+                _entry(
+                    "BREAKING",
+                    "column",
+                    qualified,
+                    name,
+                    f"varchar length narrowed: {b.char_max_length} → {c.char_max_length}",
+                )
+            )
         elif (
             b.char_max_length is not None
             and c.char_max_length is not None
             and c.char_max_length > b.char_max_length
         ):
-            entries.append(_entry(
-                "ADDITIVE", "column", qualified, name,
-                f"varchar length widened: {b.char_max_length} → {c.char_max_length}",
-            ))
+            entries.append(
+                _entry(
+                    "ADDITIVE",
+                    "column",
+                    qualified,
+                    name,
+                    f"varchar length widened: {b.char_max_length} → {c.char_max_length}",
+                )
+            )
 
     return entries
 
@@ -103,16 +140,23 @@ def _diff_constraints(baseline_table, current_table, qualified: str) -> list[Dif
     b_pk = set(baseline_table.primary_key)
     c_pk = set(current_table.primary_key)
     if b_pk != c_pk:
-        entries.append(_entry(
-            "BREAKING", "constraint", qualified, "primary_key",
-            f"PK changed: {sorted(b_pk)} → {sorted(c_pk)}",
-        ))
+        entries.append(
+            _entry(
+                "BREAKING",
+                "constraint",
+                qualified,
+                "primary_key",
+                f"PK changed: {sorted(b_pk)} → {sorted(c_pk)}",
+            )
+        )
 
     # Unique constraints
     b_uq = baseline_table.unique_constraints
     c_uq = current_table.unique_constraints
     for name in sorted(set(b_uq) - set(c_uq)):
-        entries.append(_entry("BREAKING", "constraint", qualified, name, "unique constraint dropped"))
+        entries.append(
+            _entry("BREAKING", "constraint", qualified, name, "unique constraint dropped")
+        )
     for name in sorted(set(c_uq) - set(b_uq)):
         entries.append(_entry("ADDITIVE", "constraint", qualified, name, "new unique constraint"))
 
@@ -120,15 +164,22 @@ def _diff_constraints(baseline_table, current_table, qualified: str) -> list[Dif
     b_ck = baseline_table.check_constraints
     c_ck = current_table.check_constraints
     for name in sorted(set(b_ck) - set(c_ck)):
-        entries.append(_entry("BREAKING", "constraint", qualified, name, "check constraint dropped"))
+        entries.append(
+            _entry("BREAKING", "constraint", qualified, name, "check constraint dropped")
+        )
     for name in sorted(set(c_ck) - set(b_ck)):
         entries.append(_entry("ADDITIVE", "constraint", qualified, name, "new check constraint"))
     for name in sorted(set(b_ck) & set(c_ck)):
         if b_ck[name] != c_ck[name]:
-            entries.append(_entry(
-                "INFORMATIONAL", "constraint", qualified, name,
-                f"check clause changed: {b_ck[name]!r} → {c_ck[name]!r}",
-            ))
+            entries.append(
+                _entry(
+                    "INFORMATIONAL",
+                    "constraint",
+                    qualified,
+                    name,
+                    f"check clause changed: {b_ck[name]!r} → {c_ck[name]!r}",
+                )
+            )
 
     return entries
 
@@ -150,28 +201,48 @@ def _diff_indexes(baseline_table, current_table, qualified: str) -> list[DiffEnt
         b, c = b_idx[name], c_idx[name]
 
         if b.columns != c.columns:
-            entries.append(_entry(
-                "BREAKING", "index", qualified, name,
-                f"index columns changed: {b.columns} → {c.columns}",
-            ))
+            entries.append(
+                _entry(
+                    "BREAKING",
+                    "index",
+                    qualified,
+                    name,
+                    f"index columns changed: {b.columns} → {c.columns}",
+                )
+            )
 
         if b.unique != c.unique:
             if b.unique and not c.unique:
-                entries.append(_entry(
-                    "BREAKING", "index", qualified, name,
-                    "index lost UNIQUE constraint",
-                ))
+                entries.append(
+                    _entry(
+                        "BREAKING",
+                        "index",
+                        qualified,
+                        name,
+                        "index lost UNIQUE constraint",
+                    )
+                )
             else:
-                entries.append(_entry(
-                    "ADDITIVE", "index", qualified, name,
-                    "index gained UNIQUE constraint",
-                ))
+                entries.append(
+                    _entry(
+                        "ADDITIVE",
+                        "index",
+                        qualified,
+                        name,
+                        "index gained UNIQUE constraint",
+                    )
+                )
 
         if b.index_type != c.index_type:
-            entries.append(_entry(
-                "INFORMATIONAL", "index", qualified, name,
-                f"index type changed: {b.index_type} → {c.index_type}",
-            ))
+            entries.append(
+                _entry(
+                    "INFORMATIONAL",
+                    "index",
+                    qualified,
+                    name,
+                    f"index type changed: {b.index_type} → {c.index_type}",
+                )
+            )
 
     return entries
 
@@ -190,15 +261,25 @@ def _diff_enums(baseline: SnapshotModel, current: SnapshotModel) -> list[DiffEnt
         removed = sorted(set(b_vals) - set(c_vals))
         added = sorted(set(c_vals) - set(b_vals))
         if removed:
-            entries.append(_entry(
-                "BREAKING", "enum", None, name,
-                f"enum values removed: {removed}",
-            ))
+            entries.append(
+                _entry(
+                    "BREAKING",
+                    "enum",
+                    None,
+                    name,
+                    f"enum values removed: {removed}",
+                )
+            )
         if added:
-            entries.append(_entry(
-                "ADDITIVE", "enum", None, name,
-                f"new enum values: {added}",
-            ))
+            entries.append(
+                _entry(
+                    "ADDITIVE",
+                    "enum",
+                    None,
+                    name,
+                    f"new enum values: {added}",
+                )
+            )
 
     return entries
 

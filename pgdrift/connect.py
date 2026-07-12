@@ -14,9 +14,7 @@ try:
     import psycopg
     from psycopg import Connection
 except ImportError:
-    raise SystemExit(
-        "psycopg not found. Install with: pip install 'psycopg[binary]'"
-    )
+    raise SystemExit("psycopg not found. Install with: pip install 'psycopg[binary]'")
 
 
 def redact_dsn(dsn: str) -> str:
