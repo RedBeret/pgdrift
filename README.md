@@ -39,9 +39,9 @@ Every detected change is classified before it's shown:
 
 | Category | Color | Examples |
 |---|---|---|
-| **BREAKING** | red | Dropped column or table, type change, `nullable → NOT NULL`, new `NOT NULL` column with no default, dropped unique/check constraint, removed enum value |
-| **ADDITIVE** | green | New table, new nullable column, new column with a default, new index, new enum value |
-| **INFORMATIONAL** | yellow | `NOT NULL` relaxed to nullable, default value changed, index dropped |
+| **BREAKING** | red | Dropped column or table, incompatible type change or varchar narrowing, `nullable → NOT NULL`, new `NOT NULL` column with no default, dropped unique/check constraint, removed enum value |
+| **ADDITIVE** | green | New table, new nullable column, new column with a default, varchar widening, `NOT NULL` relaxed to nullable, new index, new enum value |
+| **INFORMATIONAL** | yellow | Default value changed, index dropped, same-named index definition changed |
 | **SCHEMA-LEVEL** | blue | New or dropped enum type |
 
 The judgment is opinionated. If your team disagrees with a classification, open an issue.
@@ -114,8 +114,8 @@ there are no migration files to maintain and no framework-specific assumptions.
 ## Demo: acme-parts-cloud integration
 
 `pgdrift demo` connects to [acme-parts-cloud](https://github.com/RedBeret/acme-parts-cloud),
-takes a baseline snapshot, applies `demo/mutations.sql` (four schema changes covering all diff
-categories), and shows the full diff report. Requires acme-parts-cloud running locally:
+takes a baseline snapshot, applies its packaged mutation script (four schema changes covering all
+diff categories), and shows the full diff report. Requires acme-parts-cloud running locally:
 
 ```bash
 # In the acme-parts-cloud directory

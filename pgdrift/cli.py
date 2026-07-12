@@ -14,6 +14,7 @@ from __future__ import annotations
 import os
 import sys
 from datetime import UTC, datetime
+from importlib.resources import files
 
 import click
 from rich.console import Console
@@ -135,18 +136,14 @@ def demo(url: str) -> None:
     print_snapshot_report(snap_a, console=console)
 
     # Apply demo mutation
-    demo_sql = os.path.join(os.path.dirname(__file__), "..", "demo", "mutations.sql")
-    if os.path.exists(demo_sql):
-        console.print("[dim]Applying demo schema mutation (demo/mutations.sql)...[/dim]")
-        from pgdrift.connect import get_connection
-        conn = get_connection(url)
-        conn.execute(open(demo_sql).read())
-        conn.close()
-        console.print("[green]✔[/green] Mutation applied.\n")
-    else:
-        console.print("[yellow]demo/mutations.sql not found — skipping mutation step.[/yellow]\n")
-        console.print("Take a second snapshot manually and run: pgdrift diff <baseline> <current>\n")
-        return
+    demo_sql = files("pgdrift.demo").joinpath("mutations.sql").read_text(encoding="utf-8")
+    console.print("[dim]Applying packaged demo schema mutation...[/dim]")
+    from pgdrift.connect import get_connection
+
+    conn = get_connection(url)
+    conn.execute(demo_sql)
+    conn.close()
+    console.print("[green]✔[/green] Mutation applied.\n")
 
     # Post-mutation snapshot
     console.print("[dim]Taking post-mutation snapshot...[/dim]")

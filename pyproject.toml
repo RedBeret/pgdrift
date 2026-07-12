@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "pgdrift"
-version = "1.0.0"
+version = "1.0.1"
 description = "Postgres schema snapshot and drift detector"
 readme = "README.md"
 license = "MIT"
@@ -24,6 +24,9 @@ dev = ["pytest>=8.0", "ruff>=0.4"]
 [tool.setuptools.packages.find]
 where = ["."]
 include = ["pgdrift*"]
+
+[tool.setuptools.package-data]
+"pgdrift.demo" = ["mutations.sql"]
 
 [tool.ruff]
 target-version = "py312"
