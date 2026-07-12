@@ -17,6 +17,15 @@ from pgdrift.cli import main
 def test_demo_mutation_is_packaged():
     sql = files("pgdrift.demo").joinpath("mutations.sql").read_text(encoding="utf-8")
     assert "ALTER TABLE" in sql
+    assert "DROP DEFAULT" in sql
+    assert "DROP INDEX" in sql
+    assert "CREATE TYPE" in sql
+
+
+def test_demo_defaults_to_acme_parts_cloud_database():
+    result = _run("demo", "--help")
+    assert result.exit_code == 0
+    assert "localhost:5432/acmeparts" in result.output
 
 
 FIXTURES = os.path.join(os.path.dirname(__file__), "fixtures")

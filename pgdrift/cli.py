@@ -116,7 +116,11 @@ def watch(url: str | None, baseline: str, interval: int, alert_log: str | None) 
 
 
 @main.command()
-@click.option("--url", default="postgresql://acme:acme@localhost:5432/acme", show_default=True)
+@click.option(
+    "--url",
+    default="postgresql://acme:acme@localhost:5432/acmeparts",
+    show_default=True,
+)
 def demo(url: str) -> None:
     """Run a demo diff against acme-parts-cloud on localhost.
 
