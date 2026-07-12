@@ -7,10 +7,16 @@ their argument/error handling.
 
 import json
 import os
+from importlib.resources import files
 
 from click.testing import CliRunner
 
 from pgdrift.cli import main
+
+
+def test_demo_mutation_is_packaged():
+    sql = files("pgdrift.demo").joinpath("mutations.sql").read_text(encoding="utf-8")
+    assert "ALTER TABLE" in sql
 
 FIXTURES = os.path.join(os.path.dirname(__file__), "fixtures")
 BASELINE = os.path.join(FIXTURES, "baseline.json")
