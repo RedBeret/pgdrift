@@ -46,28 +46,51 @@ def _diff_columns(baseline_table, current_table, qualified: str) -> list[DiffEnt
     for name in sorted(set(b_cols) & set(c_cols)):
         b, c = b_cols[name], c_cols[name]
 
+        # Each check is independent — co-occurring changes (e.g. type AND
+        # nullability changed in the same migration) must all be reported.
         if b.data_type != c.data_type:
             entries.append(_entry(
                 "BREAKING", "column", qualified, name,
                 f"type changed: {b.data_type!r} → {c.data_type!r}",
             ))
 
-        elif b.nullable and not c.nullable:
+        if b.nullable and not c.nullable:
             entries.append(_entry(
                 "BREAKING", "column", qualified, name,
                 "nullable → NOT NULL (existing NULL rows would violate constraint)",
             ))
 
-        elif not b.nullable and c.nullable:
+        if not b.nullable and c.nullable:
             entries.append(_entry(
-                "INFORMATIONAL", "column", qualified, name,
+                "ADDITIVE", "column", qualified, name,
                 "NOT NULL relaxed to nullable",
             ))
 
-        elif b.default != c.default:
+        if b.default != c.default:
             entries.append(_entry(
                 "INFORMATIONAL", "column", qualified, name,
                 f"default changed: {b.default!r} → {c.default!r}",
+            ))
+
+        # varchar(N) width changes: same data_type, different char_max_length.
+        # Narrowing can truncate existing data — BREAKING. Widening is safe.
+        if (
+            b.char_max_length is not None
+            and c.char_max_length is not None
+            and c.char_max_length < b.char_max_length
+        ):
+            entries.append(_entry(
+                "BREAKING", "column", qualified, name,
+                f"varchar length narrowed: {b.char_max_length} → {c.char_max_length}",
+            ))
+        elif (
+            b.char_max_length is not None
+            and c.char_max_length is not None
+            and c.char_max_length > b.char_max_length
+        ):
+            entries.append(_entry(
+                "ADDITIVE", "column", qualified, name,
+                f"varchar length widened: {b.char_max_length} → {c.char_max_length}",
             ))
 
     return entries
@@ -119,6 +142,36 @@ def _diff_indexes(baseline_table, current_table, qualified: str) -> list[DiffEnt
         entries.append(_entry("INFORMATIONAL", "index", qualified, name, "index dropped"))
     for name in sorted(set(c_idx) - set(b_idx)):
         entries.append(_entry("ADDITIVE", "index", qualified, name, "new index"))
+
+    # Same name in both snapshots — compare the definition, not just the name.
+    # A same-named index whose columns changed, whose UNIQUE flag flipped, or
+    # whose access method changed would otherwise go completely undetected.
+    for name in sorted(set(b_idx) & set(c_idx)):
+        b, c = b_idx[name], c_idx[name]
+
+        if b.columns != c.columns:
+            entries.append(_entry(
+                "BREAKING", "index", qualified, name,
+                f"index columns changed: {b.columns} → {c.columns}",
+            ))
+
+        if b.unique != c.unique:
+            if b.unique and not c.unique:
+                entries.append(_entry(
+                    "BREAKING", "index", qualified, name,
+                    "index lost UNIQUE constraint",
+                ))
+            else:
+                entries.append(_entry(
+                    "ADDITIVE", "index", qualified, name,
+                    "index gained UNIQUE constraint",
+                ))
+
+        if b.index_type != c.index_type:
+            entries.append(_entry(
+                "INFORMATIONAL", "index", qualified, name,
+                f"index type changed: {b.index_type} → {c.index_type}",
+            ))
 
     return entries
 
