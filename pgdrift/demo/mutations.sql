@@ -8,12 +8,16 @@
 -- ADDITIVE: new nullable column (safe to add, no existing rows affected)
 ALTER TABLE parts ADD COLUMN IF NOT EXISTS weight_kg numeric(10, 3);
 
--- BREAKING: new NOT NULL column with no default
---   (would violate constraint on existing rows in a non-empty table)
+-- BREAKING: add a populated NOT NULL column, then remove its default so
+-- future inserts must supply a value.
 ALTER TABLE parts ADD COLUMN IF NOT EXISTS internal_sku varchar(30) NOT NULL DEFAULT '';
+ALTER TABLE parts ALTER COLUMN internal_sku DROP DEFAULT;
 
 -- ADDITIVE: new index
 CREATE INDEX IF NOT EXISTS idx_parts_created_at ON parts (created_at);
+
+-- INFORMATIONAL: remove a non-unique index.
+DROP INDEX IF EXISTS ix_parts_id;
 
 -- ADDITIVE: new table
 CREATE TABLE IF NOT EXISTS part_tags (
@@ -23,5 +27,11 @@ CREATE TABLE IF NOT EXISTS part_tags (
     created_at  timestamptz NOT NULL DEFAULT now()
 );
 
--- INFORMATIONAL: relax a constraint (if suppliers.country_code is NOT NULL in your schema)
--- ALTER TABLE suppliers ALTER COLUMN country_code DROP NOT NULL;
+-- SCHEMA-LEVEL: introduce an enum type without using it in a table yet.
+DO $$
+BEGIN
+    CREATE TYPE demo_part_state AS ENUM ('draft', 'released', 'retired');
+EXCEPTION
+    WHEN duplicate_object THEN NULL;
+END
+$$;
