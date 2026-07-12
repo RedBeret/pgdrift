@@ -7,7 +7,7 @@ name = "pgdrift"
 version = "0.1.0"
 description = "Postgres schema snapshot and drift detector"
 readme = "README.md"
-license = { text = "MIT" }
+license = "MIT"
 requires-python = ">=3.12"
 dependencies = [
     "psycopg[binary]>=3.1",
@@ -20,6 +20,10 @@ pgdrift = "pgdrift.cli:main"
 
 [project.optional-dependencies]
 dev = ["pytest>=8.0", "ruff>=0.4"]
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["pgdrift*"]
 
 [tool.ruff]
 target-version = "py312"

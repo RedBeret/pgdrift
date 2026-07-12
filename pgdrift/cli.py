@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import os
 import sys
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 import click
 from rich.console import Console
@@ -53,7 +53,7 @@ def snapshot(url: str | None, out: str, label: str | None) -> None:
     snap = take_snapshot(dsn)
 
     os.makedirs(out, exist_ok=True)
-    ts = datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S")
+    ts = datetime.now(UTC).strftime("%Y%m%d_%H%M%S")
     suffix = f"_{label}" if label else ""
     filename = os.path.join(out, f"snapshot_{ts}{suffix}.json")
 
@@ -117,7 +117,6 @@ def demo(url: str) -> None:
 
     Requires acme-parts-cloud running: docker compose up -d
     """
-    import tempfile
 
     console.print("[bold]pgdrift demo[/bold]  →  acme-parts-cloud\n")
 

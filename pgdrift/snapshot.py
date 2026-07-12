@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import json
 from dataclasses import asdict
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from pgdrift.connect import get_connection, get_db_version, redact_dsn
 from pgdrift.models import (
@@ -198,7 +198,7 @@ def take_snapshot(dsn: str) -> SnapshotModel:
     """Connect and return a full SnapshotModel of the current schema."""
     conn = get_connection(dsn)
     db_version = get_db_version(conn)
-    captured_at = datetime.now(timezone.utc).isoformat()
+    captured_at = datetime.now(UTC).isoformat()
 
     tables: dict[str, TableSchema] = {}
     for schema, name in _fetch_tables(conn):
@@ -228,7 +228,6 @@ def take_snapshot(dsn: str) -> SnapshotModel:
 
 def snapshot_to_dict(snap: SnapshotModel) -> dict:
     """Convert to a JSON-serializable dict with deterministically sorted keys."""
-    from dataclasses import asdict
     d = asdict(snap)
     d["tables"] = dict(sorted(d["tables"].items()))
     d["enums"] = dict(sorted(d["enums"].items()))

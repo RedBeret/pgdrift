@@ -42,7 +42,7 @@ def redact_dsn(dsn: str) -> str:
     return re.sub(r"password\s*=\s*\S+", "password=***", dsn, flags=re.IGNORECASE)
 
 
-def get_connection(dsn: str) -> "Connection":
+def get_connection(dsn: str) -> Connection:
     """Open a psycopg connection. Raises SystemExit with a clean message on failure."""
     try:
         return psycopg.connect(dsn, autocommit=True)
@@ -50,7 +50,7 @@ def get_connection(dsn: str) -> "Connection":
         raise SystemExit(f"Could not connect to Postgres: {exc}") from exc
 
 
-def get_db_version(conn: "Connection") -> str:
+def get_db_version(conn: Connection) -> str:
     """Return a human-readable Postgres version string."""
     row = conn.execute("SELECT version()").fetchone()
     return row[0] if row else "unknown"

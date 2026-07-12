@@ -7,13 +7,9 @@ failures are easy to diagnose.
 
 import os
 
-import pytest
-
 from pgdrift.diff import compute_diff
 from pgdrift.models import (
     ColumnSchema,
-    DiffResult,
-    ForeignKey,
     Index,
     SnapshotModel,
     TableSchema,

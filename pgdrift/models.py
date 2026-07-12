@@ -8,7 +8,6 @@ Keeping it simple so the code is easy to audit.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Any
 
 FORMAT_VERSION = 1
 

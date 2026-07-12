@@ -9,7 +9,7 @@ import tempfile
 
 import pytest
 
-from pgdrift.models import FORMAT_VERSION, ColumnSchema, SnapshotModel, TableSchema
+from pgdrift.models import FORMAT_VERSION
 from pgdrift.snapshot import load_snapshot, save_snapshot, snapshot_to_dict
 
 FIXTURES = os.path.join(os.path.dirname(__file__), "fixtures")

@@ -9,13 +9,13 @@ from __future__ import annotations
 
 import sys
 import time
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from rich.console import Console
 
 from pgdrift.diff import compute_diff
 from pgdrift.report import print_diff_report
-from pgdrift.snapshot import load_snapshot, save_snapshot, take_snapshot
+from pgdrift.snapshot import load_snapshot, take_snapshot
 
 
 def watch(
@@ -51,7 +51,7 @@ def watch(
             result = compute_diff(baseline, current)
 
             if result.entries:
-                ts = datetime.now(timezone.utc).isoformat(timespec="seconds")
+                ts = datetime.now(UTC).isoformat(timespec="seconds")
                 con.print(f"[dim]{ts}[/dim] drift detected:")
                 print_diff_report(result, console=con)
 
@@ -60,10 +60,10 @@ def watch(
                     if alert_log:
                         with open(alert_log, "a", encoding="utf-8") as f:
                             f.write(msg)
-                    con.print(f"[bold red]Exiting with code 1 — BREAKING changes detected.[/bold red]")
+                    con.print("[bold red]Exiting with code 1 — BREAKING changes detected.[/bold red]")
                     sys.exit(1)
             else:
-                ts = datetime.now(timezone.utc).isoformat(timespec="seconds")
+                ts = datetime.now(UTC).isoformat(timespec="seconds")
                 con.print(f"[dim]{ts}  no changes[/dim]")
 
             time.sleep(interval)

@@ -9,10 +9,9 @@ from __future__ import annotations
 
 import json
 
+from rich import box
 from rich.console import Console
 from rich.table import Table
-from rich import box
-from rich.text import Text
 
 from pgdrift.models import DiffResult, SnapshotModel
 
