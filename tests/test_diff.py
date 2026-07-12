@@ -53,6 +53,10 @@ def _col(
     )
 
 
+def _idx(name: str, columns: list[str], unique: bool = False, index_type: str = "btree") -> Index:
+    return Index(index_name=name, columns=columns, unique=unique, index_type=index_type)
+
+
 def _table(name: str, cols: list[ColumnSchema], **kwargs) -> TableSchema:
     return TableSchema(schema="public", name=name, columns=cols, **kwargs)
 
@@ -319,6 +323,63 @@ def test_varchar_null_max_length_no_diff():
     """TEXT type has no max length — both None should not diff."""
     b = _snap(_table("users", [_col("bio", "text", char_max_length=None)]))
     c = _snap(_table("users", [_col("bio", "text", char_max_length=None)]))
+    result = compute_diff(b, c)
+    assert result.entries == []
+
+
+# ---------------------------------------------------------------------------
+# Unit tests — index definition changes (Bug 3)
+# ---------------------------------------------------------------------------
+
+def test_index_lost_unique_is_breaking():
+    """Removing UNIQUE from an existing index is BREAKING."""
+    b = _snap(_table("parts", [_col("sku", "text")], indexes=[_idx("idx_sku", ["sku"], unique=True)]))
+    c = _snap(_table("parts", [_col("sku", "text")], indexes=[_idx("idx_sku", ["sku"], unique=False)]))
+    result = compute_diff(b, c)
+    breaking = result.breaking
+    assert len(breaking) == 1
+    assert "UNIQUE" in breaking[0].detail or "unique" in breaking[0].detail.lower()
+
+
+def test_index_gained_unique_is_additive():
+    """Adding UNIQUE to an existing index is ADDITIVE (constrains future inserts)."""
+    b = _snap(_table("parts", [_col("sku", "text")], indexes=[_idx("idx_sku", ["sku"], unique=False)]))
+    c = _snap(_table("parts", [_col("sku", "text")], indexes=[_idx("idx_sku", ["sku"], unique=True)]))
+    result = compute_diff(b, c)
+    assert result.breaking == []
+    assert len(result.additive) == 1
+
+
+def test_index_columns_changed_is_breaking():
+    """Changing which columns an index covers with the same name is BREAKING."""
+    b = _snap(_table("orders", [_col("a", "int"), _col("b", "int")],
+                    indexes=[_idx("idx_ab", ["a", "b"])]))
+    c = _snap(_table("orders", [_col("a", "int"), _col("b", "int")],
+                    indexes=[_idx("idx_ab", ["a"])]))
+    result = compute_diff(b, c)
+    breaking = result.breaking
+    assert len(breaking) == 1
+    assert "columns changed" in breaking[0].detail
+
+
+def test_index_type_changed_is_informational():
+    """Changing index type (btree → hash) on same name is INFORMATIONAL."""
+    b = _snap(_table("lookups", [_col("code", "text")],
+                    indexes=[_idx("idx_code", ["code"], index_type="btree")]))
+    c = _snap(_table("lookups", [_col("code", "text")],
+                    indexes=[_idx("idx_code", ["code"], index_type="hash")]))
+    result = compute_diff(b, c)
+    assert result.breaking == []
+    info = result.informational
+    assert len(info) == 1
+    assert "btree" in info[0].detail
+    assert "hash" in info[0].detail
+
+
+def test_index_identical_definition_no_diff():
+    """Same index name with identical definition produces no entries."""
+    b = _snap(_table("t", [_col("x", "int")], indexes=[_idx("idx_x", ["x"], unique=True)]))
+    c = _snap(_table("t", [_col("x", "int")], indexes=[_idx("idx_x", ["x"], unique=True)]))
     result = compute_diff(b, c)
     assert result.entries == []
 

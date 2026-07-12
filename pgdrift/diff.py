@@ -143,6 +143,36 @@ def _diff_indexes(baseline_table, current_table, qualified: str) -> list[DiffEnt
     for name in sorted(set(c_idx) - set(b_idx)):
         entries.append(_entry("ADDITIVE", "index", qualified, name, "new index"))
 
+    # Same name in both snapshots — compare the definition, not just the name.
+    # A same-named index whose columns changed, whose UNIQUE flag flipped, or
+    # whose access method changed would otherwise go completely undetected.
+    for name in sorted(set(b_idx) & set(c_idx)):
+        b, c = b_idx[name], c_idx[name]
+
+        if b.columns != c.columns:
+            entries.append(_entry(
+                "BREAKING", "index", qualified, name,
+                f"index columns changed: {b.columns} → {c.columns}",
+            ))
+
+        if b.unique != c.unique:
+            if b.unique and not c.unique:
+                entries.append(_entry(
+                    "BREAKING", "index", qualified, name,
+                    "index lost UNIQUE constraint",
+                ))
+            else:
+                entries.append(_entry(
+                    "ADDITIVE", "index", qualified, name,
+                    "index gained UNIQUE constraint",
+                ))
+
+        if b.index_type != c.index_type:
+            entries.append(_entry(
+                "INFORMATIONAL", "index", qualified, name,
+                f"index type changed: {b.index_type} → {c.index_type}",
+            ))
+
     return entries
 
 
