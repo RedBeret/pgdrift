@@ -37,8 +37,20 @@ def _snap(*tables: TableSchema, enums: dict | None = None) -> SnapshotModel:
     )
 
 
-def _col(name: str, dtype: str = "integer", nullable: bool = True, default: str | None = None) -> ColumnSchema:
-    return ColumnSchema(name=name, data_type=dtype, nullable=nullable, default=default)
+def _col(
+    name: str,
+    dtype: str = "integer",
+    nullable: bool = True,
+    default: str | None = None,
+    char_max_length: int | None = None,
+) -> ColumnSchema:
+    return ColumnSchema(
+        name=name,
+        data_type=dtype,
+        nullable=nullable,
+        default=default,
+        char_max_length=char_max_length,
+    )
 
 
 def _table(name: str, cols: list[ColumnSchema], **kwargs) -> TableSchema:
@@ -204,11 +216,12 @@ def test_new_enum_value_is_additive():
 # Unit tests — INFORMATIONAL category
 # ---------------------------------------------------------------------------
 
-def test_not_null_to_nullable_is_informational():
+def test_not_null_to_nullable_is_additive():
+    """Relaxing NOT NULL is a safe (ADDITIVE) change — nothing breaks."""
     b = _snap(_table("t", [_col("code", nullable=False)]))
     c = _snap(_table("t", [_col("code", nullable=True)]))
     result = compute_diff(b, c)
-    assert any(e.category == "INFORMATIONAL" and "relaxed" in e.detail for e in result.entries)
+    assert any(e.category == "ADDITIVE" and "relaxed" in e.detail for e in result.entries)
 
 
 def test_default_change_is_informational():
@@ -224,6 +237,90 @@ def test_dropped_index_is_informational():
     c = _snap(_table("t", [_col("id"), _col("col")]))
     result = compute_diff(b, c)
     assert any(e.category == "INFORMATIONAL" and e.object_type == "index" for e in result.entries)
+
+
+# ---------------------------------------------------------------------------
+# Unit tests — co-occurring column changes (Bug 1: elif chain)
+# ---------------------------------------------------------------------------
+
+def test_column_type_and_nullable_both_changed():
+    """When type AND nullability change together, both diffs must be emitted."""
+    b = _snap(_table("orders", [_col("status", "integer", nullable=False)]))
+    c = _snap(_table("orders", [_col("status", "text", nullable=True)]))
+    result = compute_diff(b, c)
+
+    entries = result.entries
+    # Must have at least 2 entries for this column
+    col_entries = [e for e in entries if e.name == "status"]
+    categories = {e.category for e in col_entries}
+    assert "BREAKING" in categories, "type change (integer→text) should be BREAKING"
+    assert "ADDITIVE" in categories, "nullable change (NOT NULL→NULL) should be ADDITIVE"
+
+
+def test_column_type_and_default_both_changed():
+    """When type AND default both change, both must be reported."""
+    b = _snap(_table("parts", [_col("sku", "integer", default="0")]))
+    c = _snap(_table("parts", [_col("sku", "text", default="'n/a'")]))
+    result = compute_diff(b, c)
+    col_entries = [e for e in result.entries if e.name == "sku"]
+    # Both the type change and default change must surface
+    details = " ".join(e.detail for e in col_entries)
+    assert "type changed" in details
+    assert "default" in details
+
+
+def test_column_nullable_and_default_both_changed():
+    """Nullability tightening and default change together both emit."""
+    b = _snap(_table("t", [_col("flag", "boolean", nullable=True, default=None)]))
+    c = _snap(_table("t", [_col("flag", "boolean", nullable=False, default="false")]))
+    result = compute_diff(b, c)
+    col_entries = [e for e in result.entries if e.name == "flag"]
+    assert len(col_entries) == 2
+    details = " ".join(e.detail for e in col_entries)
+    assert "NOT NULL" in details
+    assert "default changed" in details
+
+
+# ---------------------------------------------------------------------------
+# Unit tests — char_max_length narrowing/widening (Bug 2)
+# ---------------------------------------------------------------------------
+
+def test_varchar_narrowed_is_breaking():
+    """Reducing varchar length is BREAKING — can truncate existing data."""
+    b = _snap(_table("users", [_col("email", "character varying", char_max_length=255)]))
+    c = _snap(_table("users", [_col("email", "character varying", char_max_length=50)]))
+    result = compute_diff(b, c)
+    breaking = result.breaking
+    assert len(breaking) == 1
+    assert "narrowed" in breaking[0].detail
+    assert "255" in breaking[0].detail
+    assert "50" in breaking[0].detail
+
+
+def test_varchar_widened_is_additive():
+    """Increasing varchar length is ADDITIVE — always safe."""
+    b = _snap(_table("users", [_col("email", "character varying", char_max_length=50)]))
+    c = _snap(_table("users", [_col("email", "character varying", char_max_length=255)]))
+    result = compute_diff(b, c)
+    assert result.breaking == []
+    assert len(result.additive) == 1
+    assert "widened" in result.additive[0].detail
+
+
+def test_varchar_same_length_no_diff():
+    """Same varchar length should produce no diff."""
+    b = _snap(_table("users", [_col("email", "character varying", char_max_length=255)]))
+    c = _snap(_table("users", [_col("email", "character varying", char_max_length=255)]))
+    result = compute_diff(b, c)
+    assert result.entries == []
+
+
+def test_varchar_null_max_length_no_diff():
+    """TEXT type has no max length — both None should not diff."""
+    b = _snap(_table("users", [_col("bio", "text", char_max_length=None)]))
+    c = _snap(_table("users", [_col("bio", "text", char_max_length=None)]))
+    result = compute_diff(b, c)
+    assert result.entries == []
 
 
 # ---------------------------------------------------------------------------
